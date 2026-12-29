@@ -1,0 +1,154 @@
+$kind: http-request
+description: ""
+url: "{{apic_url}}/api/mo/uni.json"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "fvTenant": {
+        "attributes": {
+          "name": "{{tenant}}",
+          "descr": "Projet NetOps, etudiant {{etudiant}}"
+        },
+        "children": [
+          {
+            "fvCtx": {
+              "attributes": {
+                "name": "vrf-prod"
+              }
+            }
+          },
+          {
+            "fvBD": {
+              "attributes": {
+                "name": "bd-boutique"
+              },
+              "children": [
+                {
+                  "fvRsCtx": {
+                    "attributes": {
+                      "tnFvCtxName": "vrf-prod"
+                    }
+                  }
+                },
+                {
+                  "fvSubnet": {
+                    "attributes": {
+                      "ip": "{{tenant_subnet}}"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "vzFilter": {
+              "attributes": {
+                "name": "postgresql"
+              },
+              "children": [
+                {
+                  "vzEntry": {
+                    "attributes": {
+                      "name": "tcp-5432",
+                      "etherT": "ip",
+                      "prot": "tcp",
+                      "dFromPort": "5432",
+                      "dToPort": "5432"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "vzBrCP": {
+              "attributes": {
+                "name": "web-vers-db"
+              },
+              "children": [
+                {
+                  "vzSubj": {
+                    "attributes": {
+                      "name": "sql"
+                    },
+                    "children": [
+                      {
+                        "vzRsSubjFiltAtt": {
+                          "attributes": {
+                            "tnVzFilterName": "postgresql"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "fvAp": {
+              "attributes": {
+                "name": "boutique"
+              },
+              "children": [
+                {
+                  "fvAEPg": {
+                    "attributes": {
+                      "name": "web"
+                    },
+                    "children": [
+                      {
+                        "fvRsBd": {
+                          "attributes": {
+                            "tnFvBDName": "bd-boutique"
+                          }
+                        }
+                      },
+                      {
+                        "fvRsCons": {
+                          "attributes": {
+                            "tnVzBrCPName": "web-vers-db"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "fvAEPg": {
+                    "attributes": {
+                      "name": "db"
+                    },
+                    "children": [
+                      {
+                        "fvRsBd": {
+                          "attributes": {
+                            "tnFvBDName": "bd-boutique"
+                          }
+                        }
+                      },
+                      {
+                        "fvRsProv": {
+                          "attributes": {
+                            "tnVzBrCPName": "web-vers-db"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test('Code 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 3000

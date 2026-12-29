@@ -1,0 +1,17 @@
+$kind: http-request
+description: ""
+url: https://{{xe_host}}:{{xe_restconf_port}}/restconf/data/ietf-interfaces:interfaces
+method: GET
+headers:
+  Accept: application/yang-data+json
+  Content-Type: application/yang-data+json
+auth:
+  type: basic
+  credentials:
+    username: "{{xe_user}}"
+    password: "{{xe_password}}"
+scripts:
+  - type: afterResponse
+    code: pm.test('Code 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 2000

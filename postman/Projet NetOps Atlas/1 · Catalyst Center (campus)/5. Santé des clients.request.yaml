@@ -1,0 +1,12 @@
+$kind: http-request
+description: ""
+url: "{{dnac_url}}/dna/intent/api/v1/client-health"
+method: GET
+headers:
+  X-Auth-Token: "{{dnac_token}}"
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: pm.test('Code 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 5000

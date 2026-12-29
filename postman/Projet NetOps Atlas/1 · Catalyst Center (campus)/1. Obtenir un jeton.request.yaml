@@ -1,0 +1,18 @@
+$kind: http-request
+description: Authentification HTTP basic ; le jeton est rangé dans la variable dnac_token.
+url: "{{dnac_url}}/dna/system/api/v1/auth/token"
+method: POST
+headers:
+  Content-Type: application/json
+auth:
+  type: basic
+  credentials:
+    username: "{{dnac_user}}"
+    password: "{{dnac_password}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Code 200', () => pm.response.to.have.status(200));
+      pm.collectionVariables.set('dnac_token', pm.response.json().Token);
+    language: text/javascript
+order: 1000

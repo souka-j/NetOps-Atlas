@@ -1,0 +1,24 @@
+$kind: http-request
+description: ""
+url: "{{apic_url}}/api/aaaLogin.json"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "aaaUser": {
+        "attributes": {
+          "name": "{{apic_user}}",
+          "pwd": "{{apic_password}}"
+        }
+      }
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Code 200', () => pm.response.to.have.status(200));
+      // Postman garde le cookie APIC-cookie pour les requêtes suivantes
+    language: text/javascript
+order: 1000

@@ -1,0 +1,11 @@
+$kind: http-request
+description: ""
+url: "{{apic_url}}/api/mo/uni/tn-{{tenant}}.json"
+method: DELETE
+headers:
+  Accept: application/json
+scripts:
+  - type: afterResponse
+    code: pm.test('Code 200', () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 5000

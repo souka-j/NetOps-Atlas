@@ -1,0 +1,20 @@
+$kind: collection
+description: "Requêtes du projet NetOps Atlas Distribution : Catalyst Center, routeur IOS XE en RESTCONF, APIC ACI. Renseigner les variables de la collection avant de commencer."
+variables:
+  etudiant: E07
+  dnac_url: https://adresse-de-la-sandbox
+  dnac_user: ""
+  dnac_password: ""
+  dnac_token: ""
+  hostname: nom-d-un-equipement
+  xe_host: adresse-du-routeur
+  xe_restconf_port: "443"
+  xe_user: ""
+  xe_password: ""
+  loopback: Loopback107
+  loopback_ip: 10.100.7.1
+  apic_url: https://adresse-de-l-apic
+  apic_user: ""
+  apic_password: ""
+  tenant: Atlas-E07
+  tenant_subnet: 10.107.1.1/24

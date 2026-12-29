@@ -1,0 +1,18 @@
+# Fichiers sensibles
+.env
+
+# Environnement virtuel Python
+.venv/
+venv/
+
+# Fichiers temporaires Python
+__pycache__/
+*.py[cod]
+
+# Rapports et fichiers générés
+*.csv
+rapport_sante.md
+
+# Fichiers système
+.DS_Store
+Thumbs.db
