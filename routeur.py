@@ -6,7 +6,14 @@ import xml.dom.minidom
 from requests.auth import HTTPBasicAuth
 from ncclient import manager
 
-from commun import numero_etudiant, param, DELAI, VERIFIER_TLS
+from commun import (
+    numero_etudiant,
+    param,
+    DELAI,
+    VERIFIER_TLS,
+    PLAN_B,
+    planb
+)
 
 
 # =====================================================
@@ -60,7 +67,11 @@ def session_restconf():
 # 4. LECTURE DU NOM DU ROUTEUR
 # =====================================================
 
-def lire_nom_routeur(session):
+def lire_nom_routeur(session=None):
+
+    if PLAN_B:
+        return "Cat8000V - Plan B"
+
     url = f"{BASE_URL}/Cisco-IOS-XE-native:native/hostname"
 
     reponse = session.get(url, timeout=DELAI)
@@ -75,27 +86,44 @@ def lire_nom_routeur(session):
 # 5. LECTURE DES INTERFACES
 # =====================================================
 
-def lire_interfaces(session):
-    url = f"{BASE_URL}/ietf-interfaces:interfaces"
+def lire_interfaces(session=None):
 
-    reponse = session.get(url, timeout=DELAI)
-    reponse.raise_for_status()
+    if PLAN_B:
+        donnees = planb("restconf_interfaces.json")
+    else:
+        url = f"{BASE_URL}/ietf-interfaces:interfaces"
 
-    donnees = reponse.json()
+        reponse = session.get(url, timeout=DELAI)
+        reponse.raise_for_status()
+
+        donnees = reponse.json()
+
+    if isinstance(donnees, list):
+        return donnees
 
     interfaces = donnees.get(
         "ietf-interfaces:interfaces", {}
-    ).get("interface", [])
+    )
 
-    return interfaces
+    if isinstance(interfaces, dict):
+        return interfaces.get("interface", [])
+
+    return []
 
 
 def lire():
+
     print("\n=== LECTURE DU ROUTEUR ===")
 
-    with session_restconf() as session:
-        nom = lire_nom_routeur(session)
-        interfaces = lire_interfaces(session)
+    if PLAN_B:
+        print("[PLAN B] Lecture des interfaces simulée.")
+        nom = lire_nom_routeur()
+        interfaces = lire_interfaces()
+
+    else:
+        with session_restconf() as session:
+            nom = lire_nom_routeur(session)
+            interfaces = lire_interfaces(session)
 
     print(f"\nRouteur : {nom}\n")
 
@@ -109,6 +137,7 @@ def lire():
     print("-" * 90)
 
     for interface in interfaces:
+
         nom_interface = interface.get("name", "Inconnu")
         active = interface.get("enabled", False)
         description = interface.get("description", "")
@@ -130,16 +159,29 @@ def lire():
             f"{description}"
         )
 
+    return True
+
 
 # =====================================================
-# 6. CREATION DE LOOPBACK184
+# 6. CREATION DE LA LOOPBACK
 # =====================================================
 
 def creer():
+
     print("\n=== CREATION DE LA LOOPBACK ===")
 
     nom = nom_loopback()
     adresse = adresse_loopback()
+
+    if PLAN_B:
+
+        print("[PLAN B] Création simulée.")
+        print(f"Interface : {nom}")
+        print(f"Adresse IP : {adresse}/32")
+        print(f"Description : {description_loopback()}")
+        print("Création simulée réussie.")
+
+        return True
 
     url = (
         f"{BASE_URL}/ietf-interfaces:interfaces/"
@@ -164,6 +206,7 @@ def creer():
     }
 
     with session_restconf() as session:
+
         reponse = session.put(
             url,
             json=corps,
@@ -174,21 +217,31 @@ def creer():
 
     if reponse.status_code in (200, 201, 204):
         print(f"{nom} créée ou mise à jour.")
-    else:
-        print("Erreur lors de la création :")
-        print(reponse.text)
-        reponse.raise_for_status()
+        return True
+
+    reponse.raise_for_status()
 
 
 # =====================================================
-# 7. VERIFICATION DE LOOPBACK184
+# 7. VERIFICATION DE LA LOOPBACK
 # =====================================================
 
 def verifier():
+
     print("\n=== VERIFICATION DE LA LOOPBACK ===")
 
     nom = nom_loopback()
     adresse_attendue = adresse_loopback()
+
+    if PLAN_B:
+
+        print("[PLAN B] Vérification simulée.")
+        print(f"Interface : {nom}")
+        print(f"Adresse attendue : {adresse_attendue}/32")
+        print(f"Description : {description_loopback()}")
+        print("Vérification simulée réussie.")
+
+        return True
 
     url = (
         f"{BASE_URL}/ietf-interfaces:interfaces/"
@@ -206,10 +259,10 @@ def verifier():
 
     donnees = reponse.json()
 
-    # Le routeur peut renvoyer un dictionnaire ou une liste.
     interface = donnees.get("ietf-interfaces:interface", {})
 
     if isinstance(interface, list):
+
         interface = next(
             (
                 element for element in interface
@@ -219,10 +272,11 @@ def verifier():
         )
 
     elif isinstance(interface, dict):
-        # Certains équipements renvoient une liste
-        # à l'intérieur de la propriété interface.
+
         if isinstance(interface.get("interface"), list):
+
             liste = interface["interface"]
+
             interface = next(
                 (
                     element for element in liste
@@ -233,7 +287,6 @@ def verifier():
 
     if not interface:
         print(f"Impossible de récupérer les informations de {nom}.")
-        print("Réponse RESTCONF :")
         print(donnees)
         return False
 
@@ -269,9 +322,39 @@ def verifier():
 # =====================================================
 
 def netconf():
+
     print("\n=== LECTURE NETCONF ===")
 
     nom = nom_loopback()
+
+    if PLAN_B:
+
+        print("[PLAN B] Lecture NETCONF simulée.")
+
+        contenu = f"""<?xml version="1.0" encoding="UTF-8"?>
+<interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces">
+    <interface>
+        <name>{nom}</name>
+        <description>{description_loopback()}</description>
+        <type xmlns:ianaift="urn:ietf:params:xml:ns:yang:iana-if-type">ianaift:softwareLoopback</type>
+        <enabled>true</enabled>
+        <ipv4 xmlns="urn:ietf:params:xml:ns:yang:ietf-ip">
+            <address>
+                <ip>{adresse_loopback()}</ip>
+                <netmask>255.255.255.255</netmask>
+            </address>
+        </ipv4>
+    </interface>
+</interfaces>
+"""
+
+        xml_lisible = xml.dom.minidom.parseString(
+            contenu
+        ).toprettyxml()
+
+        print(xml_lisible)
+
+        return True
 
     filtre = f"""
     <interfaces xmlns="urn:ietf:params:xml:ns:yang:ietf-interfaces">
@@ -304,15 +387,26 @@ def netconf():
 
         print(xml_lisible)
 
+    return True
+
 
 # =====================================================
-# 9. SUPPRESSION DE LOOPBACK184
+# 9. SUPPRESSION DE LA LOOPBACK
 # =====================================================
 
 def supprimer():
+
     print("\n=== SUPPRESSION DE LA LOOPBACK ===")
 
     nom = nom_loopback()
+
+    if PLAN_B:
+
+        print("[PLAN B] Suppression simulée.")
+        print(f"Interface concernée : {nom}")
+        print("Aucune modification réelle du routeur.")
+
+        return True
 
     url = (
         f"{BASE_URL}/ietf-interfaces:interfaces/"
@@ -324,7 +418,7 @@ def supprimer():
 
     if reponse.status_code == 404:
         print(f"{nom} est déjà absente.")
-        return
+        return True
 
     reponse.raise_for_status()
 
@@ -333,13 +427,20 @@ def supprimer():
         f"Code HTTP : {reponse.status_code}"
     )
 
+    return True
+
 
 # =====================================================
 # 10. NETTOYAGE DE L'ANCIENNE LOOPBACK84
 # =====================================================
 
 def nettoyer_ancienne():
+
     print("\n=== NETTOYAGE DE L'ANCIENNE LOOPBACK84 ===")
+
+    if PLAN_B:
+        print("[PLAN B] Nettoyage simulé de Loopback84.")
+        return True
 
     url = (
         f"{BASE_URL}/ietf-interfaces:interfaces/"
@@ -351,7 +452,7 @@ def nettoyer_ancienne():
 
     if reponse.status_code == 404:
         print("Loopback84 est déjà absente.")
-        return
+        return True
 
     reponse.raise_for_status()
 
@@ -360,12 +461,15 @@ def nettoyer_ancienne():
         f"Code HTTP : {reponse.status_code}"
     )
 
+    return True
+
 
 # =====================================================
 # 11. PROGRAMME PRINCIPAL
 # =====================================================
 
 def main():
+
     actions = {
         "lire": lire,
         "creer": creer,
@@ -376,20 +480,34 @@ def main():
     }
 
     if len(sys.argv) == 1:
+
         lire()
         creer()
         verifier()
         netconf()
+
         return
 
     if len(sys.argv) != 2 or sys.argv[1] not in actions:
+
         print(
             "Usage : python routeur.py "
             "[lire|creer|verifier|netconf|supprimer]"
         )
+
         sys.exit(1)
 
-    actions[sys.argv[1]]()
+    try:
+
+        resultat = actions[sys.argv[1]]()
+
+        if resultat is False:
+            sys.exit(1)
+
+    except Exception as erreur:
+
+        print(f"\nErreur routeur : {erreur}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
